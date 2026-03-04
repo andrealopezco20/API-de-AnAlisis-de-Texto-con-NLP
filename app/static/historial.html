@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Historial de Análisis</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .back-button {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .back-button a {
+            display: inline-block;
+            padding: 10px 30px;
+            background: #667eea;
+            color: white;
+            text-decoration: none;
+            border-radius: 50px;
+            font-weight: 600;
+        }
+
+        .back-button a:hover {
+            background: #764ba2;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 15px;
+            text-align: center;
+        }
+
+        .stat-card h3 {
+            font-size: 2em;
+            margin-bottom: 5px;
+        }
+
+        .stat-card p {
+            opacity: 0.9;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #667eea;
+            font-size: 1.2em;
+        }
+
+        .history-list {
+            display: none;
+        }
+
+        .history-list.show {
+            display: block;
+        }
+
+        .history-item {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            border-left: 5px solid #667eea;
+        }
+
+        .history-item.toxic {
+            border-left-color: #ff4757;
+        }
+
+        .history-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .history-badge {
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: bold;
+        }
+
+        .history-badge.safe {
+            background: #2ed573;
+            color: white;
+        }
+
+        .history-badge.toxic {
+            background: #ff4757;
+            color: white;
+        }
+
+        .history-date {
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        .history-text {
+            color: #333;
+            margin-bottom: 15px;
+            padding: 15px;
+            background: white;
+            border-radius: 10px;
+        }
+
+        .history-scores {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            font-size: 0.9em;
+        }
+
+        .history-score {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 12px;
+            background: white;
+            border-radius: 8px;
+        }
+
+        .no-data {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📊 Historial de Análisis</h1>
+        
+        <div class="back-button">
+            <a href="/">⬅️ Volver al Analizador</a>
+        </div>
+
+        <div class="stats" id="stats">
+            <div class="stat-card">
+                <h3 id="totalAnalyses">-</h3>
+                <p>Análisis Totales</p>
+            </div>
+            <div class="stat-card">
+                <h3 id="toxicAnalyses">-</h3>
+                <p>Contenido Tóxico</p>
+            </div>
+            <div class="stat-card">
+                <h3 id="safeAnalyses">-</h3>
+                <p>Contenido Seguro</p>
+            </div>
+            <div class="stat-card">
+                <h3 id="toxicPercentage">-</h3>
+                <p>% Tóxico</p>
+            </div>
+        </div>
+
+        <div class="loading" id="loading">
+            🔄 Cargando historial...
+        </div>
+
+        <div class="history-list" id="historyList"></div>
+
+        <div class="no-data" id="noData" style="display: none;">
+            <p>📭 No hay análisis guardados todavía.</p>
+            <p style="margin-top: 10px;">¡Comienza analizando tu primer texto!</p>
+        </div>
+    </div>
+
+    <script>
+        async function loadHistory() {
+            try {
+                // Cargar estadísticas
+                const statsResponse = await fetch('/statistics');
+                const stats = await statsResponse.json();
+                
+                document.getElementById('totalAnalyses').textContent = stats.total_analyses;
+                document.getElementById('toxicAnalyses').textContent = stats.toxic_analyses;
+                document.getElementById('safeAnalyses').textContent = stats.non_toxic_analyses;
+                document.getElementById('toxicPercentage').textContent = stats.toxic_percentage + '%';
+
+                // Cargar historial
+                const historyResponse = await fetch('/analyses?limit=20');
+                const historyData = await historyResponse.json();
+
+                document.getElementById('loading').style.display = 'none';
+
+                if (historyData.analyses.length === 0) {
+                    document.getElementById('noData').style.display = 'block';
+                    return;
+                }
+
+                const historyList = document.getElementById('historyList');
+                historyList.classList.add('show');
+
+                historyData.analyses.forEach(item => {
+                    const historyItem = createHistoryItem(item);
+                    historyList.appendChild(historyItem);
+                });
+
+            } catch (error) {
+                console.error('Error al cargar el historial:', error);
+                document.getElementById('loading').textContent = '❌ Error al cargar el historial';
+            }
+        }
+
+        function createHistoryItem(item) {
+            const div = document.createElement('div');
+            div.className = 'history-item' + (item.analysis.overall_toxic ? ' toxic' : '');
+
+            const date = new Date(item.created_at).toLocaleString('es-ES');
+
+            div.innerHTML = `
+                <div class="history-header">
+                    <span class="history-badge ${item.analysis.overall_toxic ? 'toxic' : 'safe'}">
+                        ${item.analysis.overall_toxic ? '⚠️ Tóxico' : '✅ Seguro'}
+                    </span>
+                    <span class="history-date">${date}</span>
+                </div>
+                <div class="history-text">
+                    ${item.text}
+                </div>
+                <div class="history-scores">
+                    <div class="history-score">
+                        <span>🔥 Violencia:</span>
+                        <strong>${Math.round(item.analysis.violence_score * 100)}%</strong>
+                    </div>
+                    <div class="history-score">
+                        <span>😡 Odio:</span>
+                        <strong>${Math.round(item.analysis.hate_score * 100)}%</strong>
+                    </div>
+                    <div class="history-score">
+                        <span>☠️ Toxicidad:</span>
+                        <strong>${Math.round(item.analysis.toxicity_score * 100)}%</strong>
+                    </div>
+                    <div class="history-score">
+                        <span>⚠️ Amenazas:</span>
+                        <strong>${Math.round(item.analysis.threat_score * 100)}%</strong>
+                    </div>
+                    <div class="history-score">
+                        <span>🤬 Obscenidad:</span>
+                        <strong>${Math.round(item.analysis.obscene_score * 100)}%</strong>
+                    </div>
+                    <div class="history-score">
+                        <span>😤 Insultos:</span>
+                        <strong>${Math.round(item.analysis.insult_score * 100)}%</strong>
+                    </div>
+                </div>
+            `;
+
+            return div;
+        }
+
+        // Cargar al iniciar la página
+        loadHistory();
+    </script>
+</body>
+</html>

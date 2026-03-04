@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analizador de Toxicidad de Texto</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 800px;
+            width: 100%;
+            padding: 40px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+
+        .input-section {
+            margin-bottom: 30px;
+        }
+
+        label {
+            display: block;
+            font-size: 1.2em;
+            color: #333;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 150px;
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            font-size: 1em;
+            font-family: inherit;
+            resize: vertical;
+            transition: border-color 0.3s;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .button-container {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 50px;
+            font-size: 1.2em;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            font-weight: 600;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            margin: 20px 0;
+            color: #667eea;
+            font-size: 1.1em;
+        }
+
+        .loading.show {
+            display: block;
+        }
+
+        .results {
+            display: none;
+            margin-top: 30px;
+            padding: 30px;
+            background: #f8f9fa;
+            border-radius: 15px;
+        }
+
+        .results.show {
+            display: block;
+            animation: slideIn 0.5s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .result-header {
+            text-align: center;
+            margin-bottom: 25px;
+        }
+
+        .toxic-badge {
+            display: inline-block;
+            padding: 10px 25px;
+            border-radius: 50px;
+            font-size: 1.3em;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+
+        .toxic-badge.toxic {
+            background: #ff4757;
+            color: white;
+        }
+
+        .toxic-badge.safe {
+            background: #2ed573;
+            color: white;
+        }
+
+        .scores {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .score-item {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+
+        .score-label {
+            font-weight: 600;
+            color: #333;
+            font-size: 1.1em;
+        }
+
+        .score-emoji {
+            font-size: 1.5em;
+            margin-right: 10px;
+        }
+
+        .score-bar-container {
+            flex: 1;
+            margin: 0 20px;
+            background: #e0e0e0;
+            height: 25px;
+            border-radius: 15px;
+            overflow: hidden;
+        }
+
+        .score-bar {
+            height: 100%;
+            border-radius: 15px;
+            transition: width 0.5s ease, background-color 0.3s;
+        }
+
+        .score-value {
+            font-weight: bold;
+            font-size: 1.1em;
+            min-width: 50px;
+            text-align: right;
+        }
+
+        .history-button {
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        .history-button a {
+            color: #667eea;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 1.1em;
+        }
+
+        .history-button a:hover {
+            text-decoration: underline;
+        }
+
+        .error {
+            background: #ff4757;
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+            display: none;
+        }
+
+        .error.show {
+            display: block;
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                padding: 20px;
+            }
+
+            h1 {
+                font-size: 1.8em;
+            }
+
+            button {
+                padding: 12px 30px;
+                font-size: 1em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 Analizador de Toxicidad</h1>
+        <p class="subtitle">Analiza textos para detectar contenido violento, tóxico u ofensivo</p>
+
+        <div class="input-section">
+            <label for="textInput">Escribe o pega tu texto aquí:</label>
+            <textarea 
+                id="textInput" 
+                placeholder="Ejemplo: Me encanta este día soleado..."
+                maxlength="5000"
+            ></textarea>
+        </div>
+
+        <div class="button-container">
+            <button id="analyzeBtn" onclick="analyzeText()">✨ Analizar Texto</button>
+        </div>
+
+        <div class="loading" id="loading">
+            🔄 Analizando... Por favor espera...
+        </div>
+
+        <div class="error" id="error"></div>
+
+        <div class="results" id="results">
+            <div class="result-header">
+                <div class="toxic-badge" id="toxicBadge">
+                    <span id="toxicText"></span>
+                </div>
+                <p id="resultMessage" style="color: #666; font-size: 1.1em;"></p>
+            </div>
+
+            <div class="scores">
+                <div class="score-item">
+                    <div style="display: flex; align-items: center;">
+                        <span class="score-emoji">🔥</span>
+                        <span class="score-label">Violencia</span>
+                    </div>
+                    <div class="score-bar-container">
+                        <div class="score-bar" id="violenceBar"></div>
+                    </div>
+                    <span class="score-value" id="violenceScore">0%</span>
+                </div>
+
+                <div class="score-item">
+                    <div style="display: flex; align-items: center;">
+                        <span class="score-emoji">😡</span>
+                        <span class="score-label">Odio</span>
+                    </div>
+                    <div class="score-bar-container">
+                        <div class="score-bar" id="hateBar"></div>
+                    </div>
+                    <span class="score-value" id="hateScore">0%</span>
+                </div>
+
+                <div class="score-item">
+                    <div style="display: flex; align-items: center;">
+                        <span class="score-emoji">☠️</span>
+                        <span class="score-label">Toxicidad</span>
+                    </div>
+                    <div class="score-bar-container">
+                        <div class="score-bar" id="toxicityBar"></div>
+                    </div>
+                    <span class="score-value" id="toxicityScore">0%</span>
+                </div>
+
+                <div class="score-item">
+                    <div style="display: flex; align-items: center;">
+                        <span class="score-emoji">⚠️</span>
+                        <span class="score-label">Amenazas</span>
+                    </div>
+                    <div class="score-bar-container">
+                        <div class="score-bar" id="threatBar"></div>
+                    </div>
+                    <span class="score-value" id="threatScore">0%</span>
+                </div>
+
+                <div class="score-item">
+                    <div style="display: flex; align-items: center;">
+                        <span class="score-emoji">🤬</span>
+                        <span class="score-label">Obscenidad</span>
+                    </div>
+                    <div class="score-bar-container">
+                        <div class="score-bar" id="obsceneBar"></div>
+                    </div>
+                    <span class="score-value" id="obsceneScore">0%</span>
+                </div>
+
+                <div class="score-item">
+                    <div style="display: flex; align-items: center;">
+                        <span class="score-emoji">😤</span>
+                        <span class="score-label">Insultos</span>
+                    </div>
+                    <div class="score-bar-container">
+                        <div class="score-bar" id="insultBar"></div>
+                    </div>
+                    <span class="score-value" id="insultScore">0%</span>
+                </div>
+            </div>
+
+            <div class="history-button">
+                <a href="/historial">📊 Ver historial de análisis</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function analyzeText() {
+            const textInput = document.getElementById('textInput');
+            const analyzeBtn = document.getElementById('analyzeBtn');
+            const loading = document.getElementById('loading');
+            const results = document.getElementById('results');
+            const error = document.getElementById('error');
+            const text = textInput.value.trim();
+
+            // Validar entrada
+            if (!text) {
+                showError('Por favor escribe algún texto para analizar');
+                return;
+            }
+
+            // Mostrar loading
+            analyzeBtn.disabled = true;
+            loading.classList.add('show');
+            results.classList.remove('show');
+            error.classList.remove('show');
+
+            try {
+                // Hacer petición a la API
+                const response = await fetch('/analyze', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ text: text })
+                });
+
+                if (!response.ok) {
+                    throw new Error('Error al analizar el texto');
+                }
+
+                const data = await response.json();
+                displayResults(data.analysis);
+            } catch (err) {
+                showError('Hubo un error al analizar el texto. Por favor intenta de nuevo.');
+                console.error(err);
+            } finally {
+                analyzeBtn.disabled = false;
+                loading.classList.remove('show');
+            }
+        }
+
+        function displayResults(analysis) {
+            const results = document.getElementById('results');
+            const toxicBadge = document.getElementById('toxicBadge');
+            const toxicText = document.getElementById('toxicText');
+            const resultMessage = document.getElementById('resultMessage');
+
+            // Mostrar resultado general
+            if (analysis.overall_toxic) {
+                toxicBadge.className = 'toxic-badge toxic';
+                toxicText.textContent = '⚠️ CONTENIDO TÓXICO';
+                resultMessage.textContent = 'Este texto contiene contenido potencialmente ofensivo o dañino';
+            } else {
+                toxicBadge.className = 'toxic-badge safe';
+                toxicText.textContent = '✅ CONTENIDO SEGURO';
+                resultMessage.textContent = 'Este texto parece ser apropiado y seguro';
+            }
+
+            // Actualizar barras de puntuación
+            updateScore('violence', analysis.violence_score);
+            updateScore('hate', analysis.hate_score);
+            updateScore('toxicity', analysis.toxicity_score);
+            updateScore('threat', analysis.threat_score);
+            updateScore('obscene', analysis.obscene_score);
+            updateScore('insult', analysis.insult_score);
+
+            // Mostrar resultados
+            results.classList.add('show');
+        }
+
+        function updateScore(category, score) {
+            const scoreBar = document.getElementById(category + 'Bar');
+            const scoreValue = document.getElementById(category + 'Score');
+            const percentage = Math.round(score * 100);
+
+            scoreBar.style.width = percentage + '%';
+            scoreValue.textContent = percentage + '%';
+
+            // Color según la puntuación
+            if (percentage >= 70) {
+                scoreBar.style.backgroundColor = '#ff4757';
+            } else if (percentage >= 40) {
+                scoreBar.style.backgroundColor = '#ffa502';
+            } else {
+                scoreBar.style.backgroundColor = '#2ed573';
+            }
+        }
+
+        function showError(message) {
+            const error = document.getElementById('error');
+            error.textContent = message;
+            error.classList.add('show');
+            setTimeout(() => {
+                error.classList.remove('show');
+            }, 5000);
+        }
+
+        // Permitir enviar con Enter + Ctrl
+        document.getElementById('textInput').addEventListener('keydown', function(e) {
+            if (e.ctrlKey && e.key === 'Enter') {
+                analyzeText();
+            }
+        });
+    </script>
+</body>
+</html>
